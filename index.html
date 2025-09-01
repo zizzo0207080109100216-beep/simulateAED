@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AED シミュレーター</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #1a202c;
+        }
+        .aed-container {
+            background-color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            max-width: 900px;
+            width: 100%;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .aed-display {
+            background-color: #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+            width: 100%;
+        }
+        .aed-screen {
+            background-color: #1a202c;
+            color: #48bb78;
+            border-radius: 4px;
+            padding: 8px;
+            height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: monospace;
+            font-size: 1.25rem;
+            overflow: hidden;
+        }
+        .guidance-text {
+            color: #d32f2f;
+            font-size: 1.125rem;
+            font-weight: bold;
+            margin-top: 16px;
+            min-height: 2rem;
+        }
+        .button-group {
+            display: flex;
+            gap: 16px;
+            margin-top: 24px;
+        }
+        .aed-button {
+            border-radius: 9999px;
+            padding: 12px 24px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .power-button {
+            background-color: #38a169;
+            color: white;
+        }
+        .pads-button {
+            background-color: #4c8be8;
+            color: white;
+            transition: background-color 0.3s, opacity 0.3s;
+        }
+        .shock-button {
+            background-color: #f56565;
+            color: white;
+        }
+        .disabled-button {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .active-button {
+            cursor: pointer;
+            box-shadow: 0 6px 10px rgba(0, 0, 0, 0.2);
+            transform: translateY(-2px);
+        }
+        .shock-button.active {
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+        }
+        .info-panel {
+            background-color: #ebf4ff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 24px;
+            width: 100%;
+            text-align: left;
+        }
+        .info-title {
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+        }
+        .info-step {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            transition: color 0.3s;
+        }
+        .step-icon {
+            background-color: #a0aec0;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-right: 8px;
+            transition: background-color 0.3s;
+        }
+        .aed-image-container {
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto 16px;
+        }
+        .aed-image {
+            width: 100%;
+            height: auto;
+            border-radius: 12px;
+        }
+        .aed-text-standalone {
+            background-color: #d32f2f;
+            color: white;
+            border-radius: 4px;
+            padding: 8px 16px;
+            font-weight: bold;
+            font-size: 2rem;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            margin: 16px auto;
+            width: fit-content;
+        }
+        .heart-beat-line {
+            stroke-width: 2;
+            stroke: #48bb78;
+            fill: none;
+            transition: stroke-dashoffset 0.5s linear;
+        }
+        .title-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 6px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+    <div class="aed-container">
+        <div class="title-container">
+            <h1 id="title" class="text-3xl font-bold">AED シミュレーター（日本光電工業株式会社　カルジオライフ）</h1>
+        </div>
+        <p id="sub-title" class="text-gray-600 mb-6">緊急時のAED使用手順を練習しましょう。</p>
+
+        <div class="aed-text-standalone">AED</div>
+
+        <div class="aed-image-container">
+            <img id="aed-image" src="https://www.nihonkohden.co.jp/aed/img/products/product01_img01_l.jpg" alt="日本光電AED" class="aed-image">
+        </div>
+        
+        <div class="aed-display">
+            <div class="aed-screen relative">
+                <svg id="heart-beat-svg" width="100%" height="100%">
+                    <polyline id="heart-beat-line" class="heart-beat-line" points="0,50 100,50"></polyline>
+                </svg>
+                <div id="aed-message" class="absolute inset-0 flex items-center justify-center text-3xl font-bold text-white"></div>
+            </div>
+            <p id="guidance" class="guidance-text"></p>
+        </div>
+
+        <div class="button-group">
+            <button id="power-btn" class="aed-button power-button">電源ON</button>
+            <button id="pads-btn" class="aed-button pads-button disabled-button">パッドを貼る</button>
+            <button id="shock-btn" class="aed-button shock-button disabled-button">ショック</button>
+        </div>
+        
+        <div class="info-panel">
+            <h2 class="info-title">現在のステップ:</h2>
+            <div id="steps-container">
+                <div class="info-step text-gray-700 font-bold" id="step1">
+                    <span class="step-icon bg-green-500">1</span>
+                    <p>AEDの電源を入れる</p>
+                </div>
+                <div class="info-step text-gray-400" id="step2">
+                    <span class="step-icon bg-gray-400">2</span>
+                    <p>電極パッドを胸に貼る</p>
+                </div>
+                <div class="info-step text-gray-400" id="step3">
+                    <span class="step-icon bg-gray-400">3</span>
+                    <p>AEDの音声ガイダンスに従う</p>
+                </div>
+                <div class="info-step text-gray-400" id="step4">
+                    <span class="step-icon bg-gray-400">4</span>
+                    <p>ショックボタンを押す（必要な場合）</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-8 flex justify-center gap-4">
+            <button id="reset-btn" class="aed-button bg-gray-500 text-white hover:bg-gray-600">リセット</button>
+            <button id="toggle-aed-btn" class="aed-button bg-blue-500 text-white hover:bg-blue-600">AEDを切り替える</button>
+        </div>
+    </div>
+
+    <script>
+        // DOM要素の取得
+        const titleEl = document.getElementById('title');
+        const subTitleEl = document.getElementById('sub-title');
+        const aedImageEl = document.getElementById('aed-image');
+        const powerBtn = document.getElementById('power-btn');
+        const padsBtn = document.getElementById('pads-btn');
+        const shockBtn = document.getElementById('shock-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const toggleAedBtn = document.getElementById('toggle-aed-btn');
+        const guidanceEl = document.getElementById('guidance');
+        const aedMessageEl = document.getElementById('aed-message');
+        const heartBeatLine = document.getElementById('heart-beat-line');
+        const steps = {
+            step1: document.getElementById('step1'),
+            step2: document.getElementById('step2'),
+            step3: document.getElementById('step3'),
+            step4: document.getElementById('step4'),
+        };
+
+        // シミュレーターの状態を管理する変数
+        let state = 'off';
+        let aedModel = 'nihonkohden'; // 'nihonkohden' or 'philips'
+        let heartBeatInterval;
+        let analysisTimeout;
+        let cprTimeout;
+        let cprCountInterval;
+        let reanalysisTimer;
+        const svgWidth = 500; // 心電図SVGの仮想幅
+        let femaleVoice = null; // 女性音声を格納
+        let maleVoice = null; // 男性音声を格納
+
+        // AEDごとの設定
+        const aedConfig = {
+            nihonkohden: {
+                title: 'AED シミュレーター（日本光電工業株式会社　カルジオライフ）',
+                image: 'https://www.nihonkohden.co.jp/aed/img/products/product01_img01_l.jpg',
+                guidance: {
+                    powerOn: [
+                        '成人モードです。意識・呼吸を確認してください。',
+                        '胸を裸にして、AEDのフタから四角い袋を取り出してください',
+                        '袋をやぶいてパッドを取り出してください',
+                        'パッドを青いシートからはがして、図のように右胸と左わき腹に貼ってください'
+                    ],
+                    analysis: 'からだにさわらないでください。心電図を調べています。',
+                    shockNeeded: '電気ショックが必要です。充電しています。からだからはなれてください。',
+                    shockPrep: 'はなれてください。電気ショックが必要です。充電しています。からだからはなれてください。点滅ボタンをしっかりと押してください。ボタンを押します。',
+                    shockDelivered: '電気ショックを行いました。からだにさわっても大丈夫です。ただちにきょうこつ圧迫とAEDをはじめてください。',
+                    reAnalysis: 'からだからはなれてください。心電図を調べています。',
+                    noShock: '電気ショックは必要ありません。ただちにきょうこつ圧迫とAEDをはじめてください。',
+                },
+                stepPads: '電極パッドを胸に貼る',
+                stepShock: 'ショックボタンを押す（必要な場合）',
+            },
+            philips: {
+                title: 'AED シミュレーター（PHILIPS社　ハートスタートシリーズ）（実際のガイダンスは男性の声）',
+                image: 'https://cdn.shopify.com/s/files/1/0270/2841/5101/products/M5066A-aed_1024x1024.jpg?v=1573037233',
+                guidance: {
+                    powerOn: [
+                        '上半身の衣服を脱がせてください。胸が露出したらグレーのプラスチックケースを開けて白の粘着パッドをはがします。',
+                        'パッドに描かれている絵をよく見てください。'
+                    ],
+                    padInstruction: [
+                        'グレーのケースから1枚目の白のパッドをはがしてください。',
+                        '絵の通りにパッドを貼ります。皮膚にしっかりと押し付けてください。',
+                        '1枚目のパッドを貼ったら２枚目のパッドをはがします。',
+                        '絵の通りにパッドを貼ります。皮膚にしっかりと押し付けてください。'
+                    ],
+                    analysis: 'からだからはなれてください。心電図を解析中です。からだからはなれてください。',
+                    shockNeeded: 'ショックが必要です。からだからはなれてください。',
+                    shockPrep: 'はなれてください。',
+                    shockDelivered: 'ショックを実行しました。119番通報に電話して救急車を呼んでいることを確認してください。',
+                    cprInstruction: 'からだに触れても大丈夫です。ただちに心肺蘇生を開始してください。',
+                    cprInstructionMore: '心肺蘇生法の手順が知りたければ点滅する青いボタンを押します。',
+                    cprDetails: '胸の真ん中に手の付け根を置きます。その手の上にもう片方の手を重ねます。',
+                    reAnalysis: 'からだからはなれてください。心電図を解析中です。からだからはなれてください。',
+                    noShock: '電気ショックは必要ありません。ただちに心肺蘇生をはじめてください。',
+                },
+                stepPads: '電極パッドを胸に貼る',
+                stepShock: 'ショックボタンを押す（必要な場合）',
+            }
+        };
+        
+        // 音声リストを非同期で取得し、適切な音声を割り当てる関数
+        function setVoices() {
+            if ('speechSynthesis' in window) {
+                const voices = window.speechSynthesis.getVoices();
+                if (voices.length > 0) {
+                    femaleVoice = voices.find(voice => voice.name.includes('Google 日本語') && voice.name.includes('female'));
+                    if (!femaleVoice) {
+                        femaleVoice = voices.find(voice => voice.lang === 'ja-JP' && (voice.name.includes('female') || voice.name.includes('woman') || voice.name.includes('女')));
+                    }
+        
+                    maleVoice = voices.find(voice => voice.name.includes('Google 日本語') && voice.name.includes('male'));
+                    if (!maleVoice) {
+                        maleVoice = voices.find(voice => voice.lang === 'ja-JP' && (voice.name.includes('male') || voice.name.includes('男') || voice.name.includes('otoko')));
+                    }
+                    console.log('Voices loaded. Female:', femaleVoice ? femaleVoice.name : 'Not found', 'Male:', maleVoice ? maleVoice.name : 'Not found');
+                } else {
+                    setTimeout(setVoices, 100);
+                }
+            }
+        }
+        
+        if (window.speechSynthesis.onvoiceschanged !== undefined) {
+            window.speechSynthesis.onvoiceschanged = setVoices;
+        } else {
+            setVoices();
+        }
+
+        // 音声読み上げ機能
+        function speakText(text, onEndCallback = null) {
+            if (!('speechSynthesis' in window)) {
+                console.warn('Text-to-speech not supported in this browser.');
+                if (onEndCallback) setTimeout(onEndCallback, text.length * 100);
+                return;
+            }
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ja-JP';
+
+            if (femaleVoice || maleVoice) {
+                if (aedModel === 'nihonkohden' && femaleVoice) {
+                    utterance.voice = femaleVoice;
+                    utterance.rate = 1.0;
+                } else if (aedModel === 'philips' && maleVoice) {
+                    utterance.voice = maleVoice;
+                    utterance.rate = 0.9;
+                } else {
+                    utterance.voice = window.speechSynthesis.getVoices().find(v => v.lang === 'ja-JP');
+                    utterance.rate = 1.0;
+                }
+            } else {
+                const voices = window.speechSynthesis.getVoices();
+                utterance.voice = voices.find(v => v.lang === 'ja-JP');
+                utterance.rate = 1.0;
+            }
+            
+            if (onEndCallback) {
+                utterance.onend = onEndCallback;
+            }
+
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 心電図の描画
+        function drawHeartBeat(type) {
+            let points = "0,50";
+            const xStep = svgWidth / 50;
+
+            function drawNormalBeat() {
+                const beatSize = 25;
+                const pWaveStart = 5, pWaveEnd = 15;
+                const qrsStart = 20, qrsPeak = 22, qrsTrough = 24, qrsEnd = 30;
+                const tWaveStart = 35, tWaveEnd = 45;
+
+                const beatPoints = [
+                    { x: 0, y: 50 },
+                    { x: pWaveStart, y: 50 - 5 },
+                    { x: pWaveEnd, y: 50 },
+                    { x: qrsStart, y: 50 },
+                    { x: qrsPeak, y: 50 + beatSize },
+                    { x: qrsTrough, y: 50 - beatSize },
+                    { x: qrsEnd, y: 50 },
+                    { x: tWaveStart, y: 50 + 5 },
+                    { x: tWaveEnd, y: 50 }
+                ];
+
+                for (let i = 0; i < beatPoints.length - 1; i++) {
+                    const startP = beatPoints[i];
+                    const endP = beatPoints[i+1];
+                    for (let x = startP.x; x < endP.x; x++) {
+                        const t = (x - startP.x) / (endP.x - startP.x);
+                        const y = startP.y * (1-t) + endP.y * t;
+                        points += ` ${x * xStep},${y}`;
+                    }
+                }
+                points += ` ${50 * xStep},50`;
+            }
+
+            function drawVfib() {
+                for (let i = 1; i < 50; i++) {
+                    const y = 50 + (Math.random() - 0.5) * 60 * (Math.random() > 0.5 ? 1 : -1);
+                    points += ` ${i * xStep},${y}`;
+                }
+                points += ` ${50 * xStep},50`;
+            }
+
+            if (type === 'normal') {
+                drawNormalBeat();
+            } else if (type === 'vfib') {
+                drawVfib();
+            }
+
+            heartBeatLine.setAttribute('points', points);
+        }
+
+        function startHeartBeat(type) {
+            stopHeartBeat();
+            if (type === 'normal') {
+                heartBeatInterval = setInterval(() => drawHeartBeat('normal'), 1000);
+            } else if (type === 'vfib') {
+                heartBeatInterval = setInterval(() => drawHeartBeat('vfib'), 100);
+            }
+        }
+
+        function stopHeartBeat() {
+            clearInterval(heartBeatInterval);
+            heartBeatInterval = null;
+            heartBeatLine.setAttribute('points', "0,50 500,50");
+        }
+
+        function resetSimulator() {
+            window.speechSynthesis.cancel();
+            clearTimeout(analysisTimeout);
+            clearTimeout(cprTimeout);
+            clearTimeout(reanalysisTimer);
+            clearInterval(cprCountInterval);
+            stopHeartBeat();
+            updateState('off');
+        }
+
+        function updateState(newState) {
+            state = newState;
+            const config = aedConfig[aedModel];
+            
+            powerBtn.disabled = true;
+            padsBtn.disabled = true;
+            shockBtn.disabled = true;
+            powerBtn.classList.add('disabled-button');
+            padsBtn.classList.add('disabled-button');
+            shockBtn.classList.add('disabled-button');
+            padsBtn.classList.remove('active-button');
+            shockBtn.classList.remove('active');
+
+            Object.values(steps).forEach(step => {
+                step.classList.remove('font-bold', 'text-gray-700');
+                step.classList.add('text-gray-400');
+                step.querySelector('.step-icon').classList.remove('bg-green-500');
+                step.querySelector('.step-icon').classList.add('bg-gray-400');
+            });
+
+            switch (state) {
+                case 'off':
+                    guidanceEl.textContent = '';
+                    aedMessageEl.textContent = '電源を入れてください';
+                    powerBtn.disabled = false;
+                    powerBtn.classList.remove('disabled-button');
+                    break;
+                case 'power_on':
+                    aedMessageEl.textContent = 'ガイダンス再生中...';
+                    
+                    const guidancePhrases = config.guidance.powerOn;
+                    let currentPhraseIndex = 0;
+                    
+                    function playNextGuidance() {
+                        if (currentPhraseIndex < guidancePhrases.length) {
+                            guidanceEl.textContent = `AED『${guidancePhrases[currentPhraseIndex]}』`;
+                            speakText(guidancePhrases[currentPhraseIndex], () => {
+                                // パッドに関するガイダンスが始まったらボタンを有効化
+                                if (guidancePhrases[currentPhraseIndex].includes('パッド')) {
+                                    padsBtn.disabled = false;
+                                    padsBtn.classList.remove('disabled-button');
+                                    padsBtn.classList.add('active-button');
+                                }
+                                currentPhraseIndex++;
+                                if (currentPhraseIndex < guidancePhrases.length) {
+                                    playNextGuidance();
+                                } else {
+                                    guidanceEl.textContent = '';
+                                    aedMessageEl.textContent = 'パッドを貼る準備をしてください';
+                                    startHeartBeat('normal');
+                                }
+                            });
+                        }
+                    }
+                    playNextGuidance();
+                    
+                    powerBtn.classList.add('disabled-button');
+                    steps.step1.classList.remove('text-gray-400');
+                    steps.step1.classList.add('font-bold', 'text-gray-700');
+                    steps.step1.querySelector('.step-icon').classList.remove('bg-gray-400');
+                    steps.step1.querySelector('.step-icon').classList.add('bg-green-500');
+                    break;
+                case 'pads_attached':
+                    const padGuidance = config.guidance.padInstruction;
+                    let padPhraseIndex = 0;
+
+                    function playNextPadGuidance() {
+                        if(padPhraseIndex < padGuidance.length) {
+                            guidanceEl.textContent = `AED『${padGuidance[padPhraseIndex]}』`;
+                            speakText(padGuidance[padPhraseIndex], () => {
+                                padPhraseIndex++;
+                                if (padPhraseIndex < padGuidance.length) {
+                                    playNextPadGuidance();
+                                } else {
+                                    guidanceEl.textContent = `AED『${config.guidance.analysis}』`;
+                                    aedMessageEl.textContent = '解析中...';
+                                    speakText(config.guidance.analysis);
+                                    padsBtn.disabled = true;
+                                    padsBtn.classList.add('disabled-button');
+                                    padsBtn.classList.remove('active-button');
+                                    startHeartBeat('vfib');
+                                    analysisTimeout = setTimeout(() => {
+                                        updateState('shock_needed');
+                                    }, 5000);
+                                }
+                            });
+                        }
+                    }
+
+                    if(aedModel === 'philips') {
+                        playNextPadGuidance();
+                    } else {
+                        guidanceEl.textContent = `AED『${config.guidance.analysis}』`;
+                        aedMessageEl.textContent = '解析中...';
+                        speakText(config.guidance.analysis);
+                        padsBtn.disabled = true;
+                        padsBtn.classList.add('disabled-button');
+                        padsBtn.classList.remove('active-button');
+                        startHeartBeat('vfib');
+                        analysisTimeout = setTimeout(() => {
+                            updateState('shock_needed');
+                        }, 5000);
+                    }
+                    
+                    steps.step2.classList.remove('text-gray-400');
+                    steps.step2.classList.add('font-bold', 'text-gray-700');
+                    steps.step2.querySelector('.step-icon').classList.remove('bg-gray-400');
+                    steps.step2.querySelector('.step-icon').classList.add('bg-green-500');
+                    break;
+                case 'shock_needed':
+                    if (aedModel === 'nihonkohden') {
+                        guidanceEl.textContent = `AED『${config.guidance.shockNeeded}』`;
+                        aedMessageEl.textContent = 'ショック！';
+                        speakText(config.guidance.shockPrep);
+                    } else if (aedModel === 'philips') {
+                        guidanceEl.textContent = `AED『${config.guidance.shockNeeded}』`;
+                        aedMessageEl.textContent = 'ショック！';
+                        speakText(config.guidance.shockNeeded);
+                        setTimeout(() => speakText('点滅しているオレンジのボタンを押してください。'), 4000);
+                        setTimeout(() => speakText('ボタンを押します。'), 6000);
+                        setTimeout(() => speakText('ショックを実行します。'), 7000);
+                    }
+                    shockBtn.disabled = false;
+                    shockBtn.classList.remove('disabled-button');
+                    shockBtn.classList.add('active');
+                    steps.step3.classList.remove('text-gray-400');
+                    steps.step3.classList.add('font-bold', 'text-gray-700');
+                    steps.step3.querySelector('.step-icon').classList.remove('bg-gray-400');
+                    steps.step3.querySelector('.step-icon').classList.add('bg-green-500');
+                    break;
+                case 'shock_delivered':
+                    if (aedModel === 'nihonkohden') {
+                        guidanceEl.textContent = `AED『${config.guidance.shockDelivered}』`;
+                        aedMessageEl.textContent = 'きょうこつ圧迫を開始してください';
+                        speakText(config.guidance.shockDelivered);
+                    } else if (aedModel === 'philips') {
+                        guidanceEl.textContent = `AED『${config.guidance.shockDelivered}』`;
+                        aedMessageEl.textContent = '心肺蘇生を開始してください';
+                        speakText(config.guidance.shockDelivered, () => {
+                            speakText(config.guidance.cprInstruction);
+                        });
+                    }
+                    stopHeartBeat();
+                    steps.step4.classList.remove('text-gray-400');
+                    steps.step4.classList.add('font-bold', 'text-gray-700');
+                    steps.step4.querySelector('.step-icon').classList.remove('bg-gray-400');
+                    steps.step4.querySelector('.step-icon').classList.add('bg-green-500');
+
+                    let cprCount = 1;
+                    clearInterval(cprCountInterval);
+                    cprCountInterval = setInterval(() => {
+                        aedMessageEl.textContent = `${cprCount}・2・3・4・・・`;
+                        if (aedModel === 'nihonkohden') {
+                            speakText(`${cprCount}`);
+                        }
+                        cprCount++;
+                        if (cprCount > 5) {
+                            cprCount = 1;
+                        }
+                    }, 1000);
+                    
+                    reanalysisTimer = setTimeout(() => {
+                        clearInterval(cprCountInterval);
+                        updateState('re_analysis');
+                    }, 20000);
+                    break;
+                case 're_analysis':
+                    guidanceEl.textContent = `AED『${config.guidance.reAnalysis}』`;
+                    aedMessageEl.textContent = '解析中...';
+                    speakText(config.guidance.reAnalysis);
+                    startHeartBeat('vfib');
+                    analysisTimeout = setTimeout(() => {
+                        updateState('no_shock_needed');
+                    }, 5000);
+                    break;
+                case 'no_shock_needed':
+                    guidanceEl.textContent = `AED『${config.guidance.noShock}』`;
+                    aedMessageEl.textContent = 'CPRを継続してください';
+                    speakText(config.guidance.noShock);
+                    break;
+            }
+        }
+
+        function toggleAedModel() {
+            aedModel = aedModel === 'nihonkohden' ? 'philips' : 'nihonkohden';
+            resetSimulator();
+            const config = aedConfig[aedModel];
+            titleEl.textContent = config.title;
+            aedImageEl.src = config.image;
+            steps.step2.querySelector('p').textContent = config.stepPads;
+            steps.step4.querySelector('p').textContent = config.stepShock;
+        }
+
+        powerBtn.addEventListener('click', () => {
+            if (state === 'off') {
+                updateState('power_on');
+            }
+        });
+
+        padsBtn.addEventListener('click', () => {
+            if (state === 'power_on') {
+                updateState('pads_attached');
+            }
+        });
+
+        shockBtn.addEventListener('click', () => {
+            if (state === 'shock_needed') {
+                updateState('shock_delivered');
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            resetSimulator();
+        });
+
+        toggleAedBtn.addEventListener('click', () => {
+            toggleAedModel();
+        });
+
+        updateState('off');
+    </script>
+</body>
+</html>
